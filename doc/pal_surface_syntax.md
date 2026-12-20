@@ -127,6 +127,7 @@ fn func_f (var_x: ptr) (#val_x: erased T)
 | `_cursor T **x`           | `ptr_pts_to var_x 1.0R var_x__arr` plus `unless_null var_x__arr (array_pts_to ... var_x__arr 1.0R val_x__arr)`: `*x` is null or points into an array the function owns for the call (see below) |
 | `_cursor_from(s) T **x`   | as `_cursor`, but the slot is `null_or var_s (ptr_pts_to var_x 1.0R var_x__arr) (ptr_pts_to_uninit var_x)` on entry and the array starts at `s` when `s` is not null (see below) |
 | `struct s x` (by value)   | `struct_s_own var_x 1.0R own_x` when `struct s` has owned pointer fields |
+| `union u *x`             | also `union_u_own` (the live member's `_own`) when the contract reads through a pointer that member owns: `*x->a.p`, also under `_old` or `_live`; the body needs it to read through such a pointer or to lend the member whole |
 | `_core_ref T *f` (a field)| nothing: a non-owning back-pointer, left out of the struct's `_own` |
 | `_owning _nullable T *f` (a field) | `unless_null x.fld_f (T_pts_to x.fld_f q s.own_f)` in the struct's `_own`: the one object `f` points at. `*s->f` needs a null test on `s->f`; a store into `s->f` is not followed |
 
