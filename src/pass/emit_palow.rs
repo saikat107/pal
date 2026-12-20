@@ -15312,8 +15312,13 @@ fn touch_expr(e: &Expr, t: &mut Touched) {
         | ExprT::CallocArray(_, x)
         | ExprT::MallocFlex(_, x)
         | ExprT::CallocFlex(_, x)
-        | ExprT::Free(x)
-        | ExprT::GhostSeq(_, x) => go(x),
+        | ExprT::Free(x) => go(x),
+        // A ghost step in an expression may write what only the model holds,
+        // as a `_ghost_stmt` may.
+        ExprT::GhostSeq(_, x) => {
+            t.model_writes = true;
+            touch_expr(x, t);
+        }
         ExprT::MemsetZero(_, x) | ExprT::MemsetFill(_, x, _) => {
             t.cleared.extend(lvalue_base(x));
             touch_reaching(x, t);
