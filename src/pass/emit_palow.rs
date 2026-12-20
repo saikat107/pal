@@ -18077,6 +18077,8 @@ struct Body<'a> {
     /// The ghost flag a `break` out of the innermost enclosing loop sets,
     /// when that loop has a `_requires`; see `loop_`.
     break_flag: Option<String>,
+    /// The `break` flags of all enclosing loops, which an early `return` frees.
+    loop_flags: Vec<String>,
     /// The slots the last `frame` gave a binder to, in order.
     frame_slots: Vec<String>,
     /// While framing the join of an `if` with a pure `_ensures`: the names
@@ -29281,6 +29283,8 @@ impl<'a> Body<'a> {
         let was_loop = self.in_loop;
         self.in_loop = true;
         let outer_flag = std::mem::replace(&mut self.break_flag, flag.clone());
+        let flags_mark = self.loop_flags.len();
+        self.loop_flags.extend(flag.clone());
         let was_mark = self.loop_mark.replace(self.slots.len());
         let outer_storage = std::mem::replace(&mut self.loop_storage, storage);
         let outer_first = std::mem::replace(
@@ -29379,6 +29383,7 @@ impl<'a> Body<'a> {
         self.tail_branch = was_tail_branch;
         self.in_loop = was_loop;
         self.break_flag = outer_flag;
+        self.loop_flags.truncate(flags_mark);
         self.loop_mark = was_mark;
         self.loop_storage = outer_storage;
         self.loop_first = outer_first;
@@ -32083,6 +32088,7 @@ impl<'a> Body<'a> {
                     }
                     self.release_from(0);
                     if self.returns_early() {
+                        self.free_loop_flags();
                         self.lines.push(match v {
                             Some(v) => format!("return {};", v),
                             None => "return ();".to_string(),
@@ -32371,6 +32377,7 @@ impl<'a> Body<'a> {
         self.at_call_unused()?;
         self.release_from(0);
         if self.returns_early() {
+            self.free_loop_flags();
             self.lines.push("return ();".to_string());
         }
         Ok(false)
@@ -32381,6 +32388,13 @@ impl<'a> Body<'a> {
     /// with an `_ensures` join, nothing after the exit is in the same block.
     fn returns_early(&self) -> bool {
         self.in_loop || self.early_exit
+    }
+
+    fn free_loop_flags(&mut self) {
+        for f in &self.loop_flags {
+            self.lines
+                .push(format!("Pulse.Lib.GhostReference.free {};", f));
+        }
     }
 
     /// One arm of a returning `if`, translated into its own line buffer
@@ -32512,6 +32526,7 @@ impl<'a> Body<'a> {
                     self.lines.extend(close);
                     self.close_own();
                     self.release_from(0);
+                    self.free_loop_flags();
                     self.lines.push(match v {
                         Some(v) => format!("return {};", v),
                         None => "return ();".to_string(),
@@ -36985,6 +37000,7 @@ fn emit_body(
         mirrors: HashMap::new(),
         mirror_reads: false,
         break_flag: None,
+        loop_flags: Vec::new(),
         frame_slots: Vec::new(),
         join_written: None,
         next_if_contract: None,
