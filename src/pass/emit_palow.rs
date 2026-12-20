@@ -26230,6 +26230,16 @@ impl<'a> Body<'a> {
         self.active.clear();
         self.union_values.clear();
         for (f, at, w) in follows {
+            // A loan that reads a pointer out of the object, `&u->q->x` next
+            // to `&u->a`, scattered its ownership after the follow was named;
+            // `close_own` gathers it at the value then current, which is what
+            // the follow was for.
+            if self.own_open.iter().any(|o| {
+                o.root.at.as_deref() == Some(at.as_str())
+                    && f.strip_suffix("_own_follow") == o.root.pts_to().strip_suffix("_pts_to")
+            }) {
+                continue;
+            }
             self.pending_close.push(format!("{} {} {};", f, at, w));
         }
         Ok(format!("({})", out))
