@@ -126,6 +126,7 @@ fn func_f (var_x: ptr) (#val_x: erased T)
 | `_cursor_from(s) T **x`   | as `_cursor`, but the slot is `null_or var_s (ptr_pts_to var_x 1.0R var_x__arr) (ptr_pts_to_uninit var_x)` on entry and the array starts at `s` when `s` is not null (see below) |
 | `struct s x` (by value)   | `struct_s_own var_x 1.0R own_x` when `struct s` has owned pointer fields |
 | `_core_ref T *f` (a field)| nothing: a non-owning back-pointer, left out of the struct's `_own` |
+| `_owning _nullable T *f` (a field) | `unless_null x.fld_f (T_pts_to x.fld_f q s.own_f)` in the struct's `_own`: the one object `f` points at. `*s->f` needs a null test on `s->f`; a store into `s->f` is not followed |
 
 A function with no `_requires`/`_ensures` and no body PAL checks (only declared, `_pal_admit`, or excluded by `--only-function`) keeps what it owns only as far as C's `const` does. For `const struct s *x` whose `struct_s_own` holds data reached through a pointer to non-`const`, `*x` is preserved but `struct_s_own` is required at `1.0R` and comes back at a new value, so a caller that only borrows `*x` cannot make the call; a `const` on a pointer typedef (`const sp x`) is ignored. Memory outside what the contract owns (behind `_core_ref`, `_nullable`, `void *` or non-`_owning` union fields, other pointers, globals) is still assumed unchanged, and what it owns to come back unfreed and not resized (e.g. by `realloc`).
 
